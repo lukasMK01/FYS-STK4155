@@ -1,0 +1,16 @@
+name: proj3
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  # numpy < 2 works with every TensorFlow release allowed below, so pip never has to replace it
+  - numpy>=1.26,<2
+  - pandas
+  - scikit-learn
+  - matplotlib
+  - xarray
+  - netcdf4
+  - pip:
+      # CPU-only build: no CUDA libraries, nothing to configure on the shared server
+      - tensorflow-cpu>=2.16,<2.19

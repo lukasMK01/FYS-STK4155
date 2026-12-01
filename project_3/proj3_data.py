@@ -24,7 +24,7 @@ from sklearn.model_selection import StratifiedKFold, train_test_split
 # ---------------------------------------------------------------------------
 SIMS = '/scratch/lukasmk/data/sims'
 CACHE_PATH = os.environ.get('PROJ3_CACHE', f'{SIMS}/cnn_miniLUT/data/miniLUT_zenith_transmittance.npz')
-NOISE_CSV = os.environ.get('PROJ3_NOISE', '/uio/kant/geo-geofag-u1/lukasjm/cnn_test/data/dark_noise/'
+NOISE_CSV = os.environ.get('PROJ3_NOISE', f'{SIMS}/cnn_miniLUT/data/dark_noise/'
                                           'dark_noise_versions_transmittance_452bands.csv')
 RESULTS_DIR = os.environ.get('PROJ3_RESULTS', f'{SIMS}/cnn_proj3')
 
