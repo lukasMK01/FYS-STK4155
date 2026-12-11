@@ -50,8 +50,8 @@ WINNERS = {'B': ['A'], 'C': ['A', 'B'], 'spectral': ['A', 'B', 'C']}    # stages
 REQUIRED = {'B': ['A'], 'C': ['A', 'B'], 'spectral': ['A', 'B']}        # ... and that must exist
 
 # spectral stage: (a) lower x upper limit at native resolution, (b) binning x a few ranges
-LOWER = [D.OPEN_LO, 700, 970, 1500]                                      # nm (open = 380)
-UPPER = [970, 1300, 1700, 2000, D.OPEN_HI]                               # nm (open = 2500)
+LOWER = [D.OPEN_LO, 762, 970, 1380, 1700] # 762, 1380                                     # nm (open = 380)
+UPPER = [970, 1380, 1700, 1870, D.OPEN_HI] # 1380                              # nm (open = 2500)
 MIN_WIDTH_NM = 150
 RANGE_SETS = [(D.OPEN_LO, D.OPEN_HI), (D.OPEN_LO, 1700), (D.OPEN_LO, 970), (970, D.OPEN_HI)]   # full, <1700, VNIR, SWIR
 BINS = [1, 2, 4, 8, 16]

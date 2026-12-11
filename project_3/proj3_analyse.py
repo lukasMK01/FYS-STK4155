@@ -200,6 +200,15 @@ def analyse_stage(stage, df, quick):
 # ---------------------------------------------------------------------------
 # Spectral range and binning
 # ---------------------------------------------------------------------------
+
+def spectral_jobs(df, base):
+    """CV jobs of the ranges and binnings in the current grid only (old results stay in the folder)."""
+    wanted = {(c['lo'], c['hi'], c['bin']) for c in R.stage_configs('spectral', base)}
+    frame = select(df, base, ['lo', 'hi', 'bin'], 'cv')
+    keep = [k in wanted for k in zip(frame['cfg_lo'], frame['cfg_hi'], frame['cfg_bin'])]
+    return frame[keep]
+
+
 def spectral_table(df, base, metric):
     """Per configuration (lo, hi, bin): CV mean, classic-split mean."""
     out = {}
@@ -219,7 +228,7 @@ def spectral_heatmaps(df, base, metric, name, frames):
     tab = spectral_table(df, base, metric)
     choice_cell, within = None, set()
     if frames:
-        cv_tab, _, choice = cv_table(select(df, base, ['lo', 'hi', 'bin'], 'cv'), metric, complexity='n_channels')
+        cv_tab, _, choice = cv_table(spectral_jobs(df, base), metric, complexity='n_channels')
         keys = ['cfg_lo', 'cfg_hi', 'cfg_bin']
         choice_cell = tuple(cv_tab.loc[choice, keys])
         within = {tuple(v) for v in cv_tab.loc[cv_tab['within'], keys].to_numpy()}
@@ -259,7 +268,7 @@ def spectral_heatmaps(df, base, metric, name, frames):
 
 def analyse_spectral(df, quick):
     base = R.get_base('spectral', quick)
-    tab, best, choice = cv_table(select(df, base, ['lo', 'hi', 'bin'], 'cv'), SCORE, complexity='n_channels')
+    tab, best, choice = cv_table(spectral_jobs(df, base), SCORE, complexity='n_channels')
     print(f'spectral: {len(tab)} configurations (5-fold CV); sorted by number of channels, '
           f'1-SE choice = fewest channels within 1 SE of the best:')
     cols = ['cfg_lo', 'cfg_hi', 'cfg_bin', 'complexity', 'mean', 'se', 'within']
