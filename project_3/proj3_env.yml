@@ -11,6 +11,8 @@ dependencies:
   - matplotlib
   - xarray
   - netcdf4
+  # colour maps of the figures (the scripts fall back to matplotlib's if it is missing)
+  - cmcrameri
   - pip:
       # CPU-only build: no CUDA libraries, nothing to configure on the shared server
       - tensorflow-cpu>=2.16,<2.19

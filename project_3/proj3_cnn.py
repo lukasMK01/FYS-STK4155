@@ -4,9 +4,11 @@ proj3_cnn.py
 The 1D-CNN: build, train (with fresh noise on every batch) and predict. TensorFlow is imported when the first
 model is trained, so the rest of the code works without it.
 
-The only function the rest of the code calls is train_cnn(). It returns a predict function that takes
-(noisy) transmittance and returns the four parameters in physical units.
+The rest of the code calls train_cnn(), which returns a predict function that takes (noisy) transmittance and
+returns the four parameters in physical units, and save_cnn() / load_cnn() to keep a trained network for the
+retrieval of measured spectra (proj3_retrieve.py).
 """
+import json
 import os
 
 # CPU thread limits, set before TensorFlow starts its thread pools (lower the number if you get
@@ -140,8 +142,37 @@ def train_cnn(T_tr, Y_tr, M_tr, T_va, Y_va, M_va, sigma, cfg, verbose=0):
     info = dict(n_params=int(model.count_params()), epochs_trained=int(val.size), best_epoch=int(np.argmin(val)) + 1,
                 best_val_loss=float(val.min()), train_time_s=round(time.time() - t0, 1))
 
+    predict = make_predict(model, scaling)
+    predict.model, predict.scaling = model, scaling      # kept so that save_cnn() can store them
+    return predict, info
+
+
+def make_predict(model, scaling):
+    """predict(T): (noisy) transmittance (n, n_channels) -> (n, 4) physical values."""
     def predict(T):
         Z = model.predict(D.log_input(T)[..., np.newaxis], batch_size=1024, verbose=0)
         return D.to_physical(Z, scaling)
+    return predict
 
-    return predict, info
+
+def save_cnn(predict, path, wl, extra=None):
+    """
+    Store a network trained by train_cnn(): path.keras holds the weights and the input normalisation, path.json the
+    scaling of the targets (needed to get physical values back) and the wavelengths of the channels it was trained on.
+    """
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    predict.model.save(path + '.keras')
+    meta = dict(scaling=predict.scaling, wavelength=[float(w) for w in wl], **(extra or {}))
+    with open(path + '.json', 'w') as f:
+        json.dump(meta, f, indent=1, default=lambda o: o.item() if hasattr(o, 'item') else str(o))
+
+
+def load_cnn(path):
+    """The stored network as a predict function; predict.meta is the content of path.json."""
+    _, keras = _tf()
+    model = keras.models.load_model(path + '.keras', compile=False)     # compile=False: no need for masked_mse
+    with open(path + '.json') as f:
+        meta = json.load(f)
+    predict = make_predict(model, meta['scaling'])
+    predict.meta = meta
+    return predict

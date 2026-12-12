@@ -24,9 +24,17 @@ from sklearn.model_selection import StratifiedKFold, train_test_split
 # ---------------------------------------------------------------------------
 SIMS = '/scratch/lukasmk/data/sims'
 CACHE_PATH = os.environ.get('PROJ3_CACHE', f'{SIMS}/cnn_miniLUT/data/miniLUT_zenith_transmittance.npz')
-NOISE_CSV = os.environ.get('PROJ3_NOISE', f'{SIMS}/cnn_miniLUT/data/dark_noise/'
+NOISE_CSV = os.environ.get('PROJ3_NOISE', '/uio/kant/geo-geofag-u1/lukasjm/cnn_test/data/dark_noise/'
                                           'dark_noise_versions_transmittance_452bands.csv')
 RESULTS_DIR = os.environ.get('PROJ3_RESULTS', f'{SIMS}/cnn_proj3')
+
+# the LUTs: the npz cache (proj3_make_cache.py builds the case one) and the noise table with the channels of the LUT
+NOISE_DIR = '/uio/kant/geo-geofag-u1/lukasjm/cnn_test/data/dark_noise'
+DATASETS = {
+    'miniLUT': dict(cache=CACHE_PATH, noise=NOISE_CSV),
+    'case260213': dict(cache=f'{SIMS}/cnn_case260213/data/case260213_zenith_transmittance.npz',
+                       noise=f'{NOISE_DIR}/dark_noise_versions_transmittance_364bands.csv'),
+}
 
 TARGETS = ['reff_liq', 'reff_ice', 'tau_total', 'f_ice']    # order of the network outputs
 LOG_TARGETS = ('tau_total',)                                 # regressed as ln(tau)
@@ -53,6 +61,19 @@ DETECTOR_NM = 970               # VNIR detector below, SWIR detector above: bins
 # ---------------------------------------------------------------------------
 # 2. LUT
 # ---------------------------------------------------------------------------
+def radiance_to_transmittance(L, F0, cos_sza):
+    """
+    T = pi L / (F0 cos(SZA)). The LUT radiance (proj3_make_cache.py) and the measured radiance (proj3_retrieve.py)
+    use this one function, so both are normalised in the same way.
+    L: (n, n_channels) in mW m-2 nm-1 sr-1, F0: solar irradiance per channel in mW m-2 nm-1,
+    cos_sza: one number, or one value per spectrum.
+    """
+    cos_sza = np.asarray(cos_sza, dtype=float)
+    if cos_sza.ndim:
+        cos_sza = cos_sza[:, None]
+    return np.pi * np.asarray(L, dtype=float) / (np.asarray(F0, dtype=float) * cos_sza)
+
+
 def prepare(cache_path=CACHE_PATH, noise_csv=NOISE_CSV, verbose=True):
     """
     Read the cache and prepare targets, masks and noise.

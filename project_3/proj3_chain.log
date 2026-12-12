@@ -1,0 +1,9 @@
+nohup: ignoring input
+LUT file: sizes {'run': 3402, 'wavelength': 539, 'azimuth': 3, 'cos_zenith': 4}
+          attributes {}   <- check that the solar zenith angle in here is 69.6465 deg
+Traceback (most recent call last):
+  File "/uio/kant/geo-geofag-u1/lukasjm/FYS-STK4155/project_3/proj3_make_cache.py", line 89, in <module>
+    build()
+  File "/uio/kant/geo-geofag-u1/lukasjm/FYS-STK4155/project_3/proj3_make_cache.py", line 51, in build
+    raise ValueError(f'The solar irradiance has shape {F0.shape}, the LUT has {wl.size} wavelengths: '
+ValueError: The solar irradiance has shape (364,), the LUT has 539 wavelengths: they must be on the same channels.
