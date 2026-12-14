@@ -38,11 +38,12 @@ except ImportError:                      # cmcrameri not installed
 FONT_LABEL, FONT_TITLE, FONT_TICK, FONT_LEGEND = 14, 16, 13, 11
 FIG_WIDTH = 12
 FIG_DIR = './figures'
+TAU_LOG = False        # True: logarithmic axes for the optical thickness, False: linear axes
 
 # target index, panel title, axis label, unit, logarithmic axes
 PANELS = [(0, 'Liquid effective radius', r'$r_\mathrm{eff,liq}$', r'$\mu$m', False),
           (1, 'Ice effective radius', r'$r_\mathrm{eff,ice}$', r'$\mu$m', False),
-          (2, 'Total optical thickness', r'$\tau_\mathrm{total}$', '', True),
+          (2, 'Total optical thickness', r'$\tau_\mathrm{total}$', '', TAU_LOG),
           (3, 'Ice fraction', r'$f_\mathrm{ice}$', '', False)]
 
 

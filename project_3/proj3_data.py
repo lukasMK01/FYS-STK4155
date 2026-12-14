@@ -24,12 +24,12 @@ from sklearn.model_selection import StratifiedKFold, train_test_split
 # ---------------------------------------------------------------------------
 SIMS = '/scratch/lukasmk/data/sims'
 CACHE_PATH = os.environ.get('PROJ3_CACHE', f'{SIMS}/cnn_miniLUT/data/miniLUT_zenith_transmittance.npz')
-NOISE_CSV = os.environ.get('PROJ3_NOISE', '/uio/kant/geo-geofag-u1/lukasjm/cnn_test/data/dark_noise/'
+NOISE_CSV = os.environ.get('PROJ3_NOISE', '/uio/kant/geo-geofag-u1/lukasjm/FYS-STK4155/project_3/data/dark_noise/'
                                           'dark_noise_versions_transmittance_452bands.csv')
 RESULTS_DIR = os.environ.get('PROJ3_RESULTS', f'{SIMS}/cnn_proj3')
 
 # the LUTs: the npz cache (proj3_make_cache.py builds the case one) and the noise table with the channels of the LUT
-NOISE_DIR = '/uio/kant/geo-geofag-u1/lukasjm/cnn_test/data/dark_noise'
+NOISE_DIR = '/uio/kant/geo-geofag-u1/lukasjm/FYS-STK4155/project_3/data/dark_noise'
 DATASETS = {
     'miniLUT': dict(cache=CACHE_PATH, noise=NOISE_CSV),
     'case260213': dict(cache=f'{SIMS}/cnn_case260213/data/case260213_zenith_transmittance.npz',

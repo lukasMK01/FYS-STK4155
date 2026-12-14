@@ -22,7 +22,7 @@ import proj3_data as D
 # ---------------------------------------------------------------------------
 # Settings
 # ---------------------------------------------------------------------------
-LUT_PATH = f'{D.SIMS}/combined_case260213.nc'
+LUT_PATH = f'{D.SIMS}/combined_case260213_vnir8b_solid-column_1520.nc'
 SOLAR_PATH = './data/NewGuey2003_convolved_8binned.nc'      # solar irradiance (mW m-2 nm-1) on the 364 channels
 SZA_DEG = 69.6465                                      # solar zenith angle of the LUT; the measurements use the same
 OUT_PATH = D.DATASETS['case260213']['cache']

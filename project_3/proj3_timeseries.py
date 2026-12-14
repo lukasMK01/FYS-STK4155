@@ -6,13 +6,16 @@ CL61 ceilometer, on one shared time axis (decimal hours UTC, like the Cloudnet q
 
   python proj3_timeseries.py
 
-  a) retrieved total optical thickness     b) retrieved ice fraction     c) retrieved effective radii
+  a) total optical thickness (CNN, Cloudnet)   b) ice fraction (CNN, Cloudnet)   c) retrieved effective radii
   d) radar reflectivity Z                  e) Doppler velocity v         f) Cloudnet target classification
   g) ice effective radius (IER)            h) liquid effective radius (DER)
   i) CL61 attenuated backscatter
 
+The Cloudnet optical depth (cod file) is optical_depth for a) and optical_depth_ice / (optical_depth_liquid +
+optical_depth_ice) for b), for the profiles whose retrieval status is in COD_STATUS_OK.
 A file that is missing is skipped (the panel says so).
-Needs xarray and netcdf4. The heights are metres above sea level (Cloudnet), shown in km.
+Needs xarray and netcdf4. The heights are metres above sea level (Cloudnet), shown in km; the height axes start
+at RP_HEIGHT (the ground) and end at MAX_HEIGHT_KM.
 """
 import glob
 import os
@@ -36,14 +39,18 @@ MAX_HEIGHT_KM = 6.0
 
 SIMS = '/scratch/lukasmk/data/sims'
 RETRIEVAL_PATH = f'{SIMS}/fenix_retrievals/fenix_20260213_1400-1430_case260213_retrieval.nc'   # proj3_retrieve.py
-CLOUDNET_DIR = './data/cloudnet/'
-CATEGORIZE_PATH = f'{CLOUDNET_DIR}/RPGFMCW_20260213_categorize.nc'           # Z (dBZ) and v (m s-1)
-CLASSIFICATION_PATH = f'{CLOUDNET_DIR}/RPGFMCW_20260213_classification.nc'   # target_classification
-DER_PATH = f'{CLOUDNET_DIR}/RPGFMCW_20260213_der.nc'                         # der
-IER_PATH = f'{CLOUDNET_DIR}/RPGFMCW_20260213_ier.nc'                         # ier
+CLOUDNET_DIR = './data/cloudnet'
+CATEGORIZE_PATH = f'{CLOUDNET_DIR}/categorize_cloudnet_20260213.nc'           # Z (dBZ) and v (m s-1)
+CLASSIFICATION_PATH = f'{CLOUDNET_DIR}/classification_cloudnet_20260213.nc'   # target_classification
+DER_PATH = f'{CLOUDNET_DIR}/der_cloudnet_20260213.nc'                         # der
+IER_PATH = f'{CLOUDNET_DIR}/ier_cloudnet_20260213.nc'                         # ier
+COD_PATH = f'{CLOUDNET_DIR}/cod_cloudnet_20260213.nc'                         # optical_depth, _liquid, _ice and the status
 CL61_FILES = sorted(glob.glob('./data/cl61/*20260213*.nc'))      # the hourly files that cover the window
 RP_HEIGHT = 920        # m a.s.l. of the CL61: its range (above the instrument) is shifted by this to height a.s.l.
 
+COD_STATUS_OK = (1, 2)  # optical_depth_retrieval_status of the profiles that are used: 1 reliable, 2 assumed droplet radius
+                        # (3 = ice optical depth only a lower bound, 4 = liquid probably in unclassified layers)
+TAU_LOG = False         # True: logarithmic axis for the retrieved optical thickness, False: linear axis
 PHASE_MIN = 0.05        # a retrieved r_eff is shown where its phase has at least this fraction of the optical thickness
 Z_RANGE = (-60, 10)                          # dBZ
 V_RANGE = (-3, 3)                            # m s-1, negative = downward
@@ -55,6 +62,7 @@ FIG_WIDTH = 12
 FIG_DIR = './figures'
 DPI = 500
 C_LIQ, C_ICE = '#1baf7a', '#6250d6'         # liquid, ice
+C_CN = '#e6850e'                            # Cloudnet optical depth
 
 # Cloudnet target classification categories 0..10 (as in the quicklook)
 CLASSES = [
@@ -82,8 +90,22 @@ def hhmm(hours):
 
 
 def hours_utc(time):
-    """datetime64 -> decimal hours since 00:00 UTC of DAY."""
-    return (np.asarray(time, dtype='datetime64[ns]') - np.datetime64(DAY)) / np.timedelta64(1, 'h')
+    """datetime64 -> decimal hours since 00:00 UTC of DAY. A time axis that xarray did not decode is taken as
+    decimal hours already (the raw Cloudnet files)."""
+    time = np.asarray(time)
+    if not np.issubdtype(time.dtype, np.datetime64):
+        return time.astype(float)
+    return (time.astype('datetime64[ns]') - np.datetime64(DAY)) / np.timedelta64(1, 'h')
+
+
+def in_window(t, what):
+    """True if the file has time steps inside the plotted window, otherwise say what it covers."""
+    if ((t >= T_START) & (t <= T_END)).any():
+        return True
+    print(f'{what}: no time steps between {hhmm(T_START)} and {hhmm(T_END)} UTC on {DAY}. The file covers '
+          f'{np.nanmin(t):.2f} to {np.nanmax(t):.2f} h since 00:00 of {DAY} ({len(t)} time steps): '
+          f'wrong day, or a time axis that is not read correctly?')
+    return False
 
 
 def read_field(path, name, to=None):
@@ -94,6 +116,8 @@ def read_field(path, name, to=None):
         return None
     with xr.open_dataset(path) as ds:
         t = hours_utc(ds['time'].values)
+        if not in_window(t, f'{path} ({name})'):
+            return None
         h = ds['height'].values / 1000.0
         var = ds[name]
         data = var.transpose('time', 'height').values.astype(float)
@@ -118,6 +142,8 @@ def read_cl61(files, rp_height):
             parts.append(ds[['beta_att']].load())
     beta = xr.concat(parts, dim='time')['beta_att']
     t = hours_utc(beta['time'].values)
+    if not in_window(t, 'CL61 files'):
+        return None
     h = (beta['range'].values + rp_height) / 1000.0
     return t, h, beta.transpose('time', 'range').values.astype(float), beta.attrs.get('units', '')
 
@@ -130,7 +156,25 @@ def read_retrieval(path):
         return None
     with xr.open_dataset(path) as ds:
         t = hours_utc(ds['time'].values)
+        if not in_window(t, f'{path}'):
+            return None
         values = {k: ds[k].values.astype(float) for k in ('reff_liq', 'reff_ice', 'tau_total', 'f_ice')}
+    return t, values
+
+
+def read_cod(path):
+    """Cloudnet optical depth (cod file): (time, {name: values}), NaN where the status is not in COD_STATUS_OK."""
+    import xarray as xr
+    if not os.path.exists(path):
+        print(f'not found: {path}')
+        return None
+    with xr.open_dataset(path) as ds:
+        t = hours_utc(ds['time'].values)
+        if not in_window(t, f'{path}'):
+            return None
+        ok = np.isin(ds['optical_depth_retrieval_status'].values, COD_STATUS_OK)
+        values = {k: np.where(ok, ds[k].values.astype(float), np.nan)
+                  for k in ('optical_depth', 'optical_depth_liquid', 'optical_depth_ice')}
     return t, values
 
 
@@ -180,13 +224,26 @@ def make_figure(d, path):
             missing(axes[k], caxes[k], 'retrieval')
     else:
         t, v = d['retrieval']
-        axes[0].semilogy(t, v['tau_total'], '-o', color='k', ms=3, lw=0.8)
+        axes[0].plot(t, v['tau_total'], '-o', color='k', ms=3, lw=0.8, label='CNN retrieval')
+        if TAU_LOG:
+            axes[0].set_yscale('log')
+        else:
+            axes[0].set_ylim(bottom=0)
         axes[0].set_ylabel(r'$\tau_\mathrm{total}$', fontsize=FONT_LABEL)
-        axes[0].set_title('a) Retrieved total optical thickness', loc='left', fontsize=FONT_TITLE)
-        axes[1].plot(t, v['f_ice'], '-o', color='k', ms=3, lw=0.8)
+        axes[0].set_title('a) Total optical thickness', loc='left', fontsize=FONT_TITLE)
+        axes[1].plot(t, v['f_ice'], '-o', color='k', ms=3, lw=0.8, label='CNN retrieval')
         axes[1].set_ylim(-0.05, 1.05)
         axes[1].set_ylabel(r'$f_\mathrm{ice}$', fontsize=FONT_LABEL)
-        axes[1].set_title('b) Retrieved ice fraction', loc='left', fontsize=FONT_TITLE)
+        axes[1].set_title('b) Ice fraction', loc='left', fontsize=FONT_TITLE)
+        if d.get('cod') is not None:                  # Cloudnet: optical depth, and the ice fraction of the components
+            t_c, c = d['cod']
+            total = c['optical_depth_liquid'] + c['optical_depth_ice']
+            f_cloudnet = np.full_like(total, np.nan)
+            np.divide(c['optical_depth_ice'], total, out=f_cloudnet, where=total > 0)
+            axes[0].plot(t_c, c['optical_depth'], '-s', color=C_CN, ms=3.5, lw=0.8, label='Cloudnet')
+            axes[1].plot(t_c, f_cloudnet, '-s', color=C_CN, ms=3.5, lw=0.8, label='Cloudnet')
+        for ax in axes[:2]:                           # the legends sit above the panels, next to the titles
+            ax.legend(loc='lower right', bbox_to_anchor=(1.0, 1.0), ncol=2, frameon=False, fontsize=FONT_LEGEND)
         # the radius of a phase only where that phase has at least PHASE_MIN of the optical thickness
         reff_liq = np.where(v['f_ice'] <= 1 - PHASE_MIN, v['reff_liq'], np.nan)
         reff_ice = np.where(v['f_ice'] >= PHASE_MIN, v['reff_ice'], np.nan)
@@ -198,8 +255,7 @@ def make_figure(d, path):
         axes[2].legend(loc='upper right', ncol=2, fontsize=FONT_LEGEND)
 
     # d) .. i) height-resolved fields
-    heights = [f[1] for f in (d['Z'], d['v'], d['cls'], d['ier'], d['der']) if f is not None]
-    ymin = np.floor(10 * min(h.min() for h in heights)) / 10 if heights else 0.0
+    ymin = RP_HEIGHT / 1000.0                    # the height axes start at the ground
 
     def panel(k, title, key, label, cmap=None, norm=None, ticks=None):
         ax, cax = axes[k], caxes[k]
@@ -248,7 +304,8 @@ def main():
              cls=read_field(CLASSIFICATION_PATH, 'target_classification'),
              ier=read_field(IER_PATH, 'ier', to='um'),
              der=read_field(DER_PATH, 'der', to='um'),
-             cl61=read_cl61(CL61_FILES, RP_HEIGHT))
+             cl61=read_cl61(CL61_FILES, RP_HEIGHT),
+             cod=read_cod(COD_PATH))
     name = f'proj3_timeseries_{DAY.replace("-", "")}_{hhmm(T_START).replace(":", "")}-{hhmm(T_END).replace(":", "")}.png'
     make_figure(d, os.path.join(FIG_DIR, name))
 
