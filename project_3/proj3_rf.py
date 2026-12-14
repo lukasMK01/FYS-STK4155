@@ -4,17 +4,17 @@ proj3_rf.py
 Random forest on the full spectrum (no PCA) for the four cloud parameters, with the same data, folds, noise and score
 as the CNN (proj3_run.py) and the baselines (proj3_baselines.py).
 
-  python proj3_rf.py                 grid search, final model, importance figure
-  python proj3_rf.py --replot        only redraw the importance figure from the saved table
+  python proj3_rf.py                 grid search, final model, three figures
+  python proj3_rf.py --replot        only redraw the figures (from the saved jobs and tables)
   python proj3_rf.py --quick         fast test of the chain (own results folder)
 
 What it does
-  1. Every option of the grid (max_features x min_samples_leaf) is scored with the 5-fold CV on mean_std_rmse.
-     Finished jobs are skipped, so the script can be started again after an interruption.
-  2. The option with the lowest mean CV score is trained once on the classic split (the same training clouds as the
-     CNN of proj3_scatter.py) and scored on the test clouds. The result is stored as a "classic" job, so that
+  1. Every option of the grid (max_features x min_samples_leaf) is scored with the 5-fold CV on mean_std_rmse and
+     with the classic split (train -> test clouds), like a CNN configuration. Finished jobs are skipped, so the
+     script can be started again after an interruption.
+  2. The option with the lowest mean CV score is the final model (the test clouds are not used for the selection).
      proj3_analyse.py compare shows it next to the CNN, if 'rf_full' is in its BASELINES list.
-  3. That model is saved for the retrieval, and its feature importance is plotted against wavelength.
+  3. The final model is saved for the retrieval, and three figures are made.
 
 Model: one RandomForestRegressor per target (200 trees), fitted on ln T of all channels. The training spectra are
 N_REPLICAS noisy copies of the training clouds (every copy with its own noise draw), as for the baselines. A target of
@@ -22,13 +22,19 @@ the absent phase (r_eff of liquid in a pure ice cloud) is only fitted on the clo
 Trees need no scaling of the spectra. The out-of-bag score is not used for the selection: the noisy copies of one
 spectrum sit in different bags, so the out-of-bag clouds would not be new to the forest.
 
-Writes to RESULTS_DIR/final/:  rf_miniLUT.joblib              the four forests (proj3_retrieve_miniLUT.py can use it)
-                               rf_miniLUT_importance.csv      importance of every channel for every target
-and the figure ./figures/proj3_rf_importance.png
+Writes to RESULTS_DIR/final/:  rf_miniLUT.joblib                  the four forests (proj3_retrieve_miniLUT.py can use it)
+                               rf_miniLUT_importance.csv          importance of every channel for every target
+                               rf_miniLUT_test_predictions.csv    true and predicted values of the test clouds
+                               rf_miniLUT_test_scores.json
+Figures in ./figures/:  proj3_rf_selection.png   mean standardized RMSE of every option, a) CV and b) classic split
+                                                 (red frame = lowest value, bold = within 1 SE of the best CV score)
+                        proj3_rf_scatter.png     predicted against true values of the test clouds (as proj3_scatter.py)
+                        proj3_rf_importance.png  importance of the channels for every target
 
 Use in the retrieval: load_rf(path) has the same interface as proj3_cnn.load_cnn(path), see below.
 """
 import argparse
+import json
 import os
 import time
 
@@ -36,10 +42,13 @@ import joblib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.colors import Normalize
 from sklearn.ensemble import RandomForestRegressor
 
+import proj3_analyse as A       # the heat maps and the CV table of the CNN, and the fontsizes
 import proj3_data as D
 import proj3_run as R
+import proj3_scatter as S       # the scatter plot of the CNN
 
 FAMILY = 'rf_full'
 N_REPLICAS = 5          # noisy copies of the training spectra
@@ -48,9 +57,6 @@ N_JOBS = int(os.environ.get('CNN_N_THREADS', '8'))
 LEAVES = [1, 5, 25]     # minimum number of training samples in a leaf (one spectrum = N_REPLICAS samples)
 SEED = 42
 
-FONT_LABEL, FONT_TITLE, FONT_TICK = 14, 16, 13
-FIG_WIDTH = 12
-FIG_DIR = './figures'
 C_LIQ, C_ICE = '#1baf7a', '#6250d6'         # liquid, ice
 # panel title, line colour (in the order of D.TARGETS)
 PANELS = [('Liquid effective radius', C_LIQ), ('Ice effective radius', C_ICE),
@@ -90,8 +96,8 @@ def make_train_fn(opt):
         X = np.vstack([D.log_input(D.noisy(T_tr, sigma, 1000 + r)) for r in range(copies)])
         models = []
         for j in range(len(D.TARGETS)):
-            forest = RandomForestRegressor(n_estimators=int(cfg['trees']), max_features=opt['mf'], min_samples_leaf=opt['leaf'],
-                                           n_jobs=N_JOBS, random_state=int(cfg['seed']))
+            forest = RandomForestRegressor(n_estimators=int(cfg['trees']), max_features=opt['mf'],
+                                           min_samples_leaf=opt['leaf'], n_jobs=N_JOBS, random_state=int(cfg['seed']))
             models.append(forest.fit(X[M[:, j]], Z[M[:, j], j]))
         info = dict(n_params=0, epochs_trained=0, best_epoch=0, best_val_loss=0.0,
                     train_time_s=round(time.time() - t0, 1))
@@ -125,71 +131,100 @@ def name_of(opt, n_trees):
     return D.config_name(FAMILY, cfg_of(opt, n_trees), keys=list(opt) + ['lo', 'hi', 'bin'])
 
 
-def cv_summary(results_dir, options, n_trees):
-    """CV score of every option: mean and standard error over the folds."""
-    df = D.load_jobs(results_dir)
-    df = df[(df['family'] == FAMILY) & (df['kind'] == 'cv')]
+def cv_summary(df, options, n_trees):
+    """Score of every option: CV mean and standard error over the folds, classic split (test clouds)."""
+    df = df[df['family'] == FAMILY]
     rows = []
     for opt in options:
         mine = df['name'] == name_of(opt, n_trees)
-        v = df.loc[mine, 'score_mean_std_rmse']
-        if len(v):
+        cv, classic = df[mine & (df['kind'] == 'cv')], df[mine & (df['kind'] == 'classic')]
+        if len(cv):
+            v = cv['score_mean_std_rmse']
             rows.append(dict(opt, folds=len(v), cv_mean=v.mean(), cv_se=v.std(ddof=1) / np.sqrt(len(v)),
-                             time_s=df.loc[mine, 'train_time_s'].mean()))
+                             test=classic['score_mean_std_rmse'].mean(), time_s=cv['train_time_s'].mean()))
     return pd.DataFrame(rows)
 
 
-def final_model(opt, ds, splits, results_dir, n_trees):
+def classic_job(opt, ds, splits, results_dir, n_trees):
     """The option trained on the classic split and scored on the test clouds; stored as the classic job of the option."""
     cfg, sp = cfg_of(opt, n_trees), splits['classic']
     T_v, wl_v, sig_v = D.spectral_view(ds['T'], ds['wl'], ds['sigma'], cfg['lo'], cfg['hi'], cfg['bin'])
     tr, va, held = sp['train'], sp['val'], sp['held']
     predict, info = make_train_fn(opt)(T_v[tr], ds['Y'][tr], ds['M'][tr], T_v[va], ds['Y'][va], ds['M'][va],
-                                                sig_v, cfg)
+                                       sig_v, cfg)
     Y_pred = predict(D.noisy(T_v[held], sig_v, D.EVAL_SEED + 100))        # the noise of the classic jobs
     sc = D.scores(ds['Y'][held], ds['M'][held], Y_pred, splits['score_scaling'])
     view = dict(n_channels=int(T_v.shape[1]), wl_min=float(wl_v.min()), wl_max=float(wl_v.max()))
-    D.save_job(results_dir, dict(family=FAMILY, name=name_of(opt, n_trees), kind='classic', fold=0, cfg=cfg, info=info,
-                                 scores=sc, view=view, dataset_id=ds['id']))
-    return predict, info, sc, wl_v
+    D.save_job(results_dir, dict(family=FAMILY, name=name_of(opt, n_trees), kind='classic', fold=0, cfg=cfg,
+                                 info=info, scores=sc, view=view, dataset_id=ds['id']))
+    return predict, info, sc, wl_v, Y_pred
 
 
 # ---------------------------------------------------------------------------
-# Figure
+# Figures
 # ---------------------------------------------------------------------------
-def plot_importance(table, path):
+def plot_selection(df, n_trees):
+    """a) CV and b) classic split (test clouds) of every option, like the heat maps of proj3_analyse.py."""
+    df = df[(df['family'] == FAMILY) & (df['cfg_trees'] == n_trees)]
+    tab, _, _ = A.cv_table(df[df['kind'] == 'cv'])
+    test = df[df['kind'] == 'classic'].set_index('name')[A.SCORE]
+    rows, cols = sorted(tab['cfg_mf'].unique()), sorted(tab['cfg_leaf'].unique())
+    grids = dict(cv=np.full((len(rows), len(cols)), np.nan), test=np.full((len(rows), len(cols)), np.nan))
+    within = np.zeros((len(rows), len(cols)), bool)
+    for name, r in tab.iterrows():
+        i, j = rows.index(r['cfg_mf']), cols.index(r['cfg_leaf'])
+        grids['cv'][i, j], grids['test'][i, j], within[i, j] = r['mean'], test.get(name, np.nan), r['within']
+    values = np.concatenate([g[np.isfinite(g)] for g in grids.values()])
+    norm = Normalize(values.min(), values.max())
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.4), constrained_layout=True)
+    for ax, key, title, bold in ((axes[0], 'cv', 'a) 5-fold CV', within), (axes[1], 'test', 'b) classic split, test set', None)):
+        g = grids[key]
+        lowest = np.unravel_index(np.nanargmin(g), g.shape) if np.isfinite(g).any() else None
+        im = A.heatmap(ax, g, [A.fmt(v) for v in rows], [A.fmt(v) for v in cols], title,
+                       'channels tried per split', 'minimum samples per leaf', norm, best=lowest, bold=bold)
+    A.add_colorbar(fig, im, axes)
+    A.save_fig(fig, 'rf_selection')
+    plt.close(fig)
+
+
+def plot_importance(table):
     """One panel per target: importance of every channel (the importances of one target add up to 1)."""
-    fig, axes = plt.subplots(4, 1, sharex=True, figsize=(FIG_WIDTH, 0.8 * FIG_WIDTH), layout='constrained')
+    fig, axes = plt.subplots(4, 1, sharex=True, figsize=(12, 9.6), layout='constrained')
     for k, (ax, name, (title, color)) in enumerate(zip(axes, D.TARGETS, PANELS)):
         ax.plot(table['wavelength'], table[name], color=color, lw=1)
         ax.set_ylim(bottom=0)
-        ax.set_ylabel('Importance', fontsize=FONT_LABEL)
-        ax.set_title(f'{"abcd"[k]}) {title}', loc='left', fontsize=FONT_TITLE)
-        ax.tick_params(labelsize=FONT_TICK)
-    axes[-1].set_xlabel('Wavelength (nm)', fontsize=FONT_LABEL)
-    # fig.suptitle('Random forest: importance of the channels', fontsize=FONT_TITLE)
-    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
-    fig.savefig(path, dpi=500, bbox_inches='tight')
+        ax.set_ylabel('Importance', fontsize=A.label_fontsize)
+        ax.set_title(f'{"abcd"[k]}) {title}', loc='left', fontsize=A.title_fontsize)
+        ax.tick_params(labelsize=A.tick_fontsize)
+    axes[-1].set_xlabel('Wavelength (nm)', fontsize=A.label_fontsize)
+    # fig.suptitle('Random forest: importance of the channels', fontsize=A.title_fontsize)
+    A.save_fig(fig, 'rf_importance')
     plt.close(fig)
-    print(f'figure: {path}')
+
+
+def plot_all(df, n_trees, out_dir):
+    plot_selection(df, n_trees)
+    plot_importance(pd.read_csv(os.path.join(out_dir, 'rf_miniLUT_importance.csv')))
+    Y_true, M, Y_pred = S.load_predictions(os.path.join(out_dir, 'rf_miniLUT_test_predictions.csv'))
+    with open(os.path.join(out_dir, 'rf_miniLUT_test_scores.json')) as f:
+        sc = json.load(f)
+    S.plot_scatter(Y_true, M, Y_pred, sc, os.path.join(A.FIG_DIR, 'proj3_rf_scatter.png'), title='Random forest')
 
 
 # ---------------------------------------------------------------------------
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--replot', action='store_true', help='only redraw the figure from the saved importance table')
+    p.add_argument('--replot', action='store_true', help='only redraw the figures')
     p.add_argument('--quick', action='store_true', help='one option, 2 folds, 20 trees (a test of the chain)')
     args = p.parse_args(argv)
 
-    out_dir = final_dir(args.quick)
-    table_path = os.path.join(out_dir, 'rf_miniLUT_importance.csv')
-    fig_path = os.path.join(FIG_DIR, 'proj3_rf_importance.png')
+    results_dir, out_dir = D.results_dir(args.quick), final_dir(args.quick)
+    n_trees, n_cv = (20, 2) if args.quick else (N_TREES, D.N_FOLDS)
     if args.replot:
-        plot_importance(pd.read_csv(table_path), fig_path)
+        plot_all(D.load_jobs(results_dir), n_trees, out_dir)
         return
 
-    results_dir = D.results_dir(args.quick)
-    n_trees, n_cv = (20, 2) if args.quick else (N_TREES, D.N_FOLDS)
     ds = D.prepare()
     splits = D.make_splits(ds)
     options = make_options(ds['T'].shape[1])[:1 if args.quick else None]
@@ -207,29 +242,43 @@ def main(argv=None):
             D.save_job(results_dir, dict(family=FAMILY, name=name, kind='cv', fold=k, cfg=cfg, info=info, scores=sc,
                                          view=view, dataset_id=ds['id']))
             print(f'{name} cv{k}: mean_std_rmse {sc["mean_std_rmse"]:.4f}, {info["train_time_s"]:.0f} s', flush=True)
-    summary = cv_summary(results_dir, options, n_trees)
+    summary = cv_summary(D.load_jobs(results_dir), options, n_trees)
     best = summary['cv_mean'].idxmin()
+    best_opt = {k: int(summary.loc[best, k]) for k in ('mf', 'leaf')}
+
+    # 2. classic split of every option; the model of the best option is kept
+    for opt in options:
+        name = name_of(opt, n_trees)
+        if opt != best_opt and os.path.exists(D.job_path(results_dir, name, 'classic', 0)):
+            continue
+        predict, info, sc, wl, Y_pred = classic_job(opt, ds, splits, results_dir, n_trees)
+        print(f'{name} classic: mean_std_rmse {sc["mean_std_rmse"]:.4f}, {info["train_time_s"]:.0f} s', flush=True)
+        if opt == best_opt:
+            final = (predict, sc, wl, Y_pred)
+    predict, sc, wl, Y_pred = final
+
+    summary = cv_summary(D.load_jobs(results_dir), options, n_trees)
     summary['best'] = np.where(summary.index == best, '*', '')
-    print(f'\ncross-validation ({(time.time() - t_start) / 60:.1f} min), lowest mean mean_std_rmse marked *:')
+    print(f'\n{(time.time() - t_start) / 60:.1f} min; mean_std_rmse of every option, lowest CV mean marked * '
+          f'(the test column is not used for the selection):')
     print(summary.to_string(index=False, float_format=lambda x: f'{x:.4f}'))
+    print(f'\nbest option: max_features {best_opt["mf"]}, min_samples_leaf {best_opt["leaf"]}; test set of '
+          f'{sc["n"]} clouds: mean_std_rmse {sc["mean_std_rmse"]:.4f}, joint success {sc["joint_success_pct"]:.0f} %')
 
-    # 2. the best option on the classic split
-    opt = {k: int(summary.loc[best, k]) for k in ('mf', 'leaf')}
-    print(f'\nbest option: max_features {opt["mf"]}, min_samples_leaf {opt["leaf"]}')
-    predict, info, sc, wl = final_model(opt, ds, splits, results_dir, n_trees)
-    print(f'classic split, {info["train_time_s"]:.0f} s; test set of {sc["n"]} clouds: mean_std_rmse '
-          f'{sc["mean_std_rmse"]:.4f}, joint success {sc["joint_success_pct"]:.0f} %')
-
-    # 3. save for the retrieval, importance of the channels
+    # 3. save for the retrieval, predictions of the test clouds, importance of the channels
     os.makedirs(out_dir, exist_ok=True)
     model_path = os.path.join(out_dir, 'rf_miniLUT')
-    save_rf(predict, model_path, wl, extra=dict(opt=opt, dataset_id=ds['id'], n_trees=n_trees))
+    save_rf(predict, model_path, wl, extra=dict(opt=best_opt, dataset_id=ds['id'], n_trees=n_trees))
     print(f'model: {model_path}.joblib ({os.path.getsize(model_path + ".joblib") / 1e6:.0f} MB)')
+    held = splits['classic']['held']
+    S.save_predictions(os.path.join(out_dir, 'rf_miniLUT_test_predictions.csv'), ds['Y'][held], Y_pred, ds['cls'][held])
+    with open(os.path.join(out_dir, 'rf_miniLUT_test_scores.json'), 'w') as f:
+        json.dump(sc, f, indent=1)
     table = pd.DataFrame({'wavelength': wl})
     for name, forest in zip(D.TARGETS, predict.models):
         table[name] = forest.feature_importances_
-    table.to_csv(table_path, index=False)
-    plot_importance(table, fig_path)
+    table.to_csv(os.path.join(out_dir, 'rf_miniLUT_importance.csv'), index=False)
+    plot_all(D.load_jobs(results_dir), n_trees, out_dir)
 
 
 if __name__ == '__main__':

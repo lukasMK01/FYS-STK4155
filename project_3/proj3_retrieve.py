@@ -35,10 +35,11 @@ OUT_PATH = f'{D.SIMS}/fenix_retrievals/fenix_20260213_1400-1430_{DATA}_retrieval
 
 RAD_VAR, TIME_DIM, WL_DIM = 'radiance', 'time', 'wavelength'      # names in the FENIX file
 # FENIX radiance * RAD_FACTOR must be in the units of the LUT (mW m-2 nm-1 sr-1). 1.0 = it already is.
-# Use it for a calibration or unit factor, e.g. 0.975 if the LUT was run for 1 AU and the Earth-Sun distance on
-# that day is 1.025 AU (the measured radiance is then about 2.5 % too high).
+# Use it for a calibration or unit factor, e.g. 0.975 if the solar irradiance of the LUT is for 1 AU and the
+# measurement is from mid-February (Earth-Sun distance 0.987 AU: the real irradiance, and so the measured radiance,
+# is 2.6 % higher than for 1 AU).
 RAD_FACTOR = 1.0
-SZA_FROM_TIME = False       # False: the SZA of the LUT for every spectrum; True: the SZA at every time stamp
+SZA_FROM_TIME = True       # False: the SZA of the LUT for every spectrum; True: the SZA at every time stamp
 LAT, LON = 47.07, 7.87      # Eriswil, for SZA_FROM_TIME
 MIN_VALID = 0.9             # skip spectra with fewer finite values (counted in the channels that have data)
 
@@ -47,15 +48,15 @@ MIN_VALID = 0.9             # skip spectra with fewer finite values (counted in 
 # Helper functions (numpy only)
 # ---------------------------------------------------------------------------
 def solar_zenith(time, lat=LAT, lon=LON):
-    """Solar zenith angle (deg) for UTC time stamps (NOAA approximation, about 0.1 deg)."""
+    """Solar zenith angle (deg) for UTC time stamps: low-precision formulas of the Astronomical Almanac (about 0.02 deg, no refraction)."""
     t = pd.DatetimeIndex(time)
-    hour = np.asarray(t.hour + t.minute / 60 + t.second / 3600, dtype=float)
-    g = 2 * np.pi / 365 * (np.asarray(t.dayofyear, dtype=float) - 1 + (hour - 12) / 24)
-    eqtime = 229.18 * (0.000075 + 0.001868 * np.cos(g) - 0.032077 * np.sin(g)
-                       - 0.014615 * np.cos(2 * g) - 0.040849 * np.sin(2 * g))
-    decl = (0.006918 - 0.399912 * np.cos(g) + 0.070257 * np.sin(g) - 0.006758 * np.cos(2 * g)
-            + 0.000907 * np.sin(2 * g) - 0.002697 * np.cos(3 * g) + 0.00148 * np.sin(3 * g))
-    hour_angle = np.deg2rad((hour * 60 + eqtime + 4 * lon) / 4 - 180)
+    n = np.asarray((t - pd.Timestamp('2000-01-01 12:00')) / pd.Timedelta(days=1), dtype=float)    # days since J2000
+    ecl_lon = np.deg2rad(280.460 + 0.9856474 * n + 1.915 * np.sin(np.deg2rad(357.528 + 0.9856003 * n))
+                         + 0.020 * np.sin(np.deg2rad(2 * (357.528 + 0.9856003 * n))))              # ecliptic longitude of the sun
+    obliquity = np.deg2rad(23.439 - 0.0000004 * n)
+    right_asc = np.arctan2(np.cos(obliquity) * np.sin(ecl_lon), np.cos(ecl_lon))
+    decl = np.arcsin(np.sin(obliquity) * np.sin(ecl_lon))
+    hour_angle = np.deg2rad(15 * (18.697374558 + 24.06570982441908 * n) + lon) - right_asc          # Greenwich sidereal time + lon - RA
     lat = np.deg2rad(lat)
     cos_z = np.sin(lat) * np.sin(decl) + np.cos(lat) * np.cos(decl) * np.cos(hour_angle)
     return np.rad2deg(np.arccos(np.clip(cos_z, -1, 1)))
