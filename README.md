@@ -6,6 +6,8 @@ has its own folder and README with details about its aims, files, and results:
 
 - [Project 1](project_1/README.md): regression, resampling methods, and gradient descent.
 - [Project 2](project_2/README_proj2.md): neural networks for regression and classification.
+- [Project 3](project_3/): CNN and FFNN retrieval of cloud properties from hyperspectral transmittance spectra.
+  See the [CNN README](project_3/README_CNN.md) and [FFNN README](project_3/README_FFNN.md).
 
 ## Requirements
 
@@ -30,6 +32,7 @@ described in that project's README.
 
 - `project_1/` — Project 1 notebooks, report, and figures.
 - `project_2/` — Project 2 notebook, helper functions, and figures.
+- `project_3/` — Project 3 CNN and FFNN code, analyses, and README files.
 - `lukas_fysstk.yaml` — shared Conda environment specification.
 - this README.
 

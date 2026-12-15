@@ -144,6 +144,7 @@ saved as png (500 dpi), with the font sizes defined at the top of each script.
 |---|---|
 | `legacy/cnn_CNNframework.py`, `legacy/cnn_runCNNexperiments.py` | The earlier miniLUT CNN framework and experiment runner that this pipeline started from. Not used any more; kept for reference. |
 | `__pycache__/` | Python bytecode, not part of the project (do not commit). |
+| `FYS_STK_project3_Spectra.pdf` | project report | 
 
 ---
 
