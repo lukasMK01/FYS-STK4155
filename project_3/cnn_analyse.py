@@ -315,14 +315,27 @@ def analyse_compare(df, quick):
     rows = []
     for label, cv, cl in groups:
         v = cv.sort_values('fold')[SCORE]
+        # row = dict(model=label, option=cv['name'].iloc[0] if len(cv) else '', cv_mean=v.mean(),
+        #            cv_se=v.std(ddof=1) / np.sqrt(max(len(v), 1)),
+        #            cv_joint_success_pct=cv['score_joint_success_pct'].mean(),
+        #            test_mean=cl[SCORE].mean(), test_joint_success_pct=cl['score_joint_success_pct'].mean())
         row = dict(model=label, option=cv['name'].iloc[0] if len(cv) else '', cv_mean=v.mean(),
                    cv_se=v.std(ddof=1) / np.sqrt(max(len(v), 1)),
+                   cv_std=v.std(ddof=1), cv_min=v.min(), cv_max=v.max(),
                    cv_joint_success_pct=cv['score_joint_success_pct'].mean(),
-                   test_mean=cl[SCORE].mean(), test_joint_success_pct=cl['score_joint_success_pct'].mean())
+                   test_mean=cl[SCORE].mean(), test_joint_success_pct=cl['score_joint_success_pct'].mean(),
+                   test_std=cl[SCORE].std(ddof=1), test_min=cl[SCORE].min(), test_max=cl[SCORE].max())
         row.update({f'test_std_rmse_{t}': cl[f'score_std_rmse_{t}'].mean() for t in D.TARGETS})
         rows.append(row)
     table = pd.DataFrame(rows).set_index('model')
-    print(table.drop(columns='option').to_string(float_format=lambda v: f'{v:.4f}'))
+    # print(table.drop(columns='option').to_string(float_format=lambda v: f'{v:.4f}'))
+    spread = ['cv_std', 'cv_min', 'cv_max', 'test_std', 'test_min', 'test_max']
+    print(table.drop(columns=['option'] + spread).to_string(float_format=lambda v: f'{v:.4f}'))
+    print('\nspread: std, min, max over the 5 CV folds and over the classic-split models')
+    print(table[['cv_mean'] + spread[:3] + ['test_mean'] + spread[3:]].to_string(float_format=lambda v: f'{v:.4f}', na_rep='-'))
+    print('\nCNN per target over the 5 CV folds')
+    print(groups[0][1][[SCORE] + [f'score_std_rmse_{t}' for t in D.TARGETS]].agg(['mean', 'std', 'min', 'max']).T
+          .to_string(float_format=lambda v: f'{v:.4f}'))
     table.to_csv(os.path.join(D.results_dir(quick), 'summary_compare.csv'))
 
     x = np.arange(len(table))
