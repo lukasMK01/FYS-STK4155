@@ -1,8 +1,21 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   >70 % AI ASSISTED (substantial)
+#  / _ \ | |    Level 4 of 4
+# /_/ \_\___|   Most code written by AI, directed and checked by the author.
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : <what the AI wrote, e.g. the first version of the script>
+# Author  : provided code snippets for splits, CV and radiance_to_transmittance; added settings, paths, edits, tests
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
+
 """
-proj3_data.py
+cnn_data.py
 =============
-Everything that is shared by the CNN runner (proj3_run.py), the baselines (proj3_baselines.py) and the
-analysis (proj3_analyse.py). No TensorFlow in here.
+Everything that is shared by the CNN runner (cnn_run.py), the baselines (cnn_baselines.py) and the
+analysis (cnn_analyse.py). No TensorFlow in here.
 
   1. settings and paths
   2. LUT: reading the cache, removing clear-sky runs and duplicate pure clouds
@@ -20,15 +33,15 @@ import pandas as pd
 from sklearn.model_selection import StratifiedKFold, train_test_split
 
 # ---------------------------------------------------------------------------
-# 1. Settings (edit the paths; they can also be set with the environment variables PROJ3_*)
+# 1. Settings (edit the paths; they can also be set with the environment variables cnn_*)
 # ---------------------------------------------------------------------------
 SIMS = '/scratch/lukasmk/data/sims'
-CACHE_PATH = os.environ.get('PROJ3_CACHE', f'{SIMS}/cnn_miniLUT/data/miniLUT_zenith_transmittance.npz')
-NOISE_CSV = os.environ.get('PROJ3_NOISE', '/uio/kant/geo-geofag-u1/lukasjm/FYS-STK4155/project_3/data/dark_noise/'
+CACHE_PATH = os.environ.get('cnn_CACHE', f'{SIMS}/cnn_miniLUT/data/miniLUT_zenith_transmittance.npz')
+NOISE_CSV = os.environ.get('cnn_NOISE', '/uio/kant/geo-geofag-u1/lukasjm/FYS-STK4155/project_3/data/dark_noise/'
                                           'dark_noise_versions_transmittance_452bands.csv')
-RESULTS_DIR = os.environ.get('PROJ3_RESULTS', f'{SIMS}/cnn_proj3')
+RESULTS_DIR = os.environ.get('cnn_RESULTS', f'{SIMS}/cnn_cnn')
 
-# the LUTs: the npz cache (proj3_make_cache.py builds the case one) and the noise table with the channels of the LUT
+# the LUTs: the npz cache (cnn_make_cache.py builds the case one) and the noise table with the channels of the LUT
 NOISE_DIR = '/uio/kant/geo-geofag-u1/lukasjm/FYS-STK4155/project_3/data/dark_noise'
 DATASETS = {
     'miniLUT': dict(cache=CACHE_PATH, noise=NOISE_CSV),
@@ -63,7 +76,7 @@ DETECTOR_NM = 970               # VNIR detector below, SWIR detector above: bins
 # ---------------------------------------------------------------------------
 def radiance_to_transmittance(L, F0, cos_sza):
     """
-    T = pi L / (F0 cos(SZA)). The LUT radiance (proj3_make_cache.py) and the measured radiance (proj3_retrieve.py)
+    T = pi L / (F0 cos(SZA)). The LUT radiance (cnn_make_cache.py) and the measured radiance (cnn_retrieve.py)
     use this one function, so both are normalised in the same way.
     L: (n, n_channels) in mW m-2 nm-1 sr-1, F0: solar irradiance per channel in mW m-2 nm-1,
     cos_sza: one number, or one value per spectrum.

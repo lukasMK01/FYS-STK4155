@@ -1,17 +1,30 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   AI ASSISTED (skeleton)
+#  / _ \ | |    Level 3 of 4
+# /_/ \_\___|   The author provided code snippets and functions, the AI wrote the structure and the first version of the script.
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : new stucture, more streamlined setup
+# Author  : provided extensive code snippets from another script that is partially written by AI and the author
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
+
 """
-proj3_run.py
+cnn_run.py
 ============
 Cross-validation of the CNN configurations, stage by stage. Every trained model is one small json file in
 RESULTS_DIR/jobs, so the run can be stopped and restarted (finished jobs are skipped) and split over processes.
 
-  python proj3_run.py A                 comparison A: conv blocks x filters x kernel size      (27 configs, 5-fold CV)
-  python proj3_analyse.py A             -> table, 1-SE choice, heat maps, writes best_A.json (edit it to choose yourself)
-  python proj3_run.py B                 comparison B: dense layers x units x learning rate     (uses best_A.json)
-  python proj3_analyse.py B
-  python proj3_run.py C                 ablation: dropout x L2                                 (uses best_A, best_B)
-  python proj3_analyse.py C
-  python proj3_run.py spectral          wavelength range and binning: CV and the classic split (uses best_A/B/C)
-  python proj3_analyse.py spectral
+  python cnn_run.py A                 comparison A: conv blocks x filters x kernel size      (27 configs, 5-fold CV)
+  python cnn_analyse.py A             -> table, 1-SE choice, heat maps, writes best_A.json (edit it to choose yourself)
+  python cnn_run.py B                 comparison B: dense layers x units x learning rate     (uses best_A.json)
+  python cnn_analyse.py B
+  python cnn_run.py C                 ablation: dropout x L2                                 (uses best_A, best_B)
+  python cnn_analyse.py C
+  python cnn_run.py spectral          wavelength range and binning: CV and the classic split (uses best_A/B/C)
+  python cnn_analyse.py spectral
 
 Options (any stage):
   --quick       3 epochs, a few configs and folds, own results folder: a fast test of the whole chain
@@ -27,7 +40,7 @@ import time
 
 import numpy as np
 
-import proj3_data as D
+import cnn_data as D
 
 # ---------------------------------------------------------------------------
 # Configurations
@@ -72,8 +85,8 @@ def get_base(stage, quick=False):
             with open(path) as f:
                 base.update(json.load(f))
         elif prev in REQUIRED.get(stage, []) and not quick:
-            raise SystemExit(f'{path} is missing: run "python proj3_run.py {prev}" and '
-                             f'"python proj3_analyse.py {prev}" first')
+            raise SystemExit(f'{path} is missing: run "python cnn_run.py {prev}" and '
+                             f'"python cnn_analyse.py {prev}" first')
         else:
             print(f'note: {path} not found, using the BASE values for {list(STAGES[prev])}')
     if quick:
@@ -145,14 +158,14 @@ def main(argv=None):
     if args.list or not todo:
         return
 
-    import proj3_cnn
+    import cnn_cnn
     ds = D.prepare()
     splits = D.make_splits(ds)
     t_start = time.time()
     for n, (cfg, kind, k) in enumerate(todo, start=1):
         name = D.config_name('cnn', cfg)
         t0 = time.time()
-        info, sc, view = run_job(cfg, kind, k, ds, splits, proj3_cnn.train_cnn)
+        info, sc, view = run_job(cfg, kind, k, ds, splits, cnn_cnn.train_cnn)
         D.save_job(results_dir, dict(family='cnn', name=name, kind=kind, fold=k, cfg=cfg, info=info, scores=sc,
                                      view=view, dataset_id=ds['id']))
         eta = (time.time() - t_start) / n * (len(todo) - n) / 3600

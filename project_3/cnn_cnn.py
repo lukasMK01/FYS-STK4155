@@ -1,12 +1,26 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   AI ASSISTED (skeleton)
+#  / _ \ | |    Level 3 of 4
+# /_/ \_\___|   based on existing code that is partially written by AI and the author
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : repurposed code snippets, wrote functions, added docstrings, comments, and main()
+# Author  : provided code snippets and functions used in research work
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
+
+
 """
-proj3_cnn.py
+cnn_cnn.py
 ============
 The 1D-CNN: build, train (with fresh noise on every batch) and predict. TensorFlow is imported when the first
 model is trained, so the rest of the code works without it.
 
 The rest of the code calls train_cnn(), which returns a predict function that takes (noisy) transmittance and
 returns the four parameters in physical units, and save_cnn() / load_cnn() to keep a trained network for the
-retrieval of measured spectra (proj3_retrieve.py).
+retrieval of measured spectra (cnn_retrieve.py).
 """
 import json
 import os
@@ -21,7 +35,7 @@ import time
 
 import numpy as np
 
-import proj3_data as D
+import cnn_data as D
 
 _TF = None
 

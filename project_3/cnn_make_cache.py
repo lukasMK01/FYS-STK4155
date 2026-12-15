@@ -1,23 +1,35 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   >80 % AI ASSISTED (substantial)
+#  / _ \ | |    Level 4 of 4
+# /_/ \_\___|   Most code written by AI, directed and checked by the author.
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : first version of the script
+# Author  : design, settings, paths, edits, tests
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
 """
-proj3_make_cache.py
+cnn_make_cache.py
 ===================
-Builds the npz cache of the case LUT (combined_case260213.nc, 364 channels) that proj3_data.prepare() reads.
-The cache has the same keys as the one of the miniLUT, plus the solar irradiance (proj3_retrieve.py needs it to turn
+Builds the npz cache of the case LUT (combined_case260213.nc, 364 channels) that cnn_data.prepare() reads.
+The cache has the same keys as the one of the miniLUT, plus the solar irradiance (cnn_retrieve.py needs it to turn
 the measured radiance into transmittance in the same way).
 
-  python proj3_make_cache.py
+  python cnn_make_cache.py
 
 What it does
   1. zenith pixel of the LUT: first azimuth, cos_zenith closest to -1   (as for the miniLUT)
   2. transmittance T = pi L / (F0 cos SZA) with the solar irradiance F0 on the same 364 channels
-  3. writes the cache to DATASETS['case260213']['cache'] in proj3_data.py
+  3. writes the cache to DATASETS['case260213']['cache'] in cnn_data.py
 Needs xarray and netcdf4; the rest of the project does not.
 """
 import os
 
 import numpy as np
 
-import proj3_data as D
+import cnn_data as D
 
 # ---------------------------------------------------------------------------
 # Settings

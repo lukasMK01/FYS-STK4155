@@ -1,14 +1,26 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   >90 % AI ASSISTED (substantial)
+#  / _ \ | |    Level 4 of 4
+# /_/ \_\___|   Most code written by AI, directed and checked by the author.
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : the entire script 
+# Author  : design, settings, edits, tests
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
 """
-proj3_runtimes.py
+cnn_runtimes.py
 =================
 Training diagnostics of the finished jobs (job files and final/<data>.json), printed in the terminal.
 
-  python proj3_runtimes.py            results of proj3_run.py, proj3_baselines.py, proj3_rf.py, proj3_scatter.py
-  python proj3_runtimes.py --quick    the same for the "--quick" results
+  python cnn_runtimes.py            results of cnn_run.py, cnn_baselines.py, cnn_rf.py, cnn_scatter.py
+  python cnn_runtimes.py --quick    the same for the "--quick" results
 
 Shown: 1. for every CNN stage (A, B, C, spectral) the training time, the number of epochs, the best epoch, the best
           validation loss and the number of parameters, grouped by the settings of the stage in the same layout as the
-          heat maps of proj3_analyse.py (rows x columns, one panel per value of the third setting)
+          heat maps of cnn_analyse.py (rows x columns, one panel per value of the third setting)
        2. a summary: the final CNN (the configuration chosen by stages A, B, C), how long it takes to train once,
           and the time of all jobs per CNN stage and per baseline
 A cell of a grid is the mean over the jobs of that configuration (5 CV folds; in the spectral stage also the classic
@@ -26,9 +38,9 @@ import textwrap
 import numpy as np
 import pandas as pd
 
-import proj3_analyse as A       # the settings and labels of the heat maps
-import proj3_data as D
-import proj3_run as R
+import cnn_analyse as A       # the settings and labels of the heat maps
+import cnn_data as D
+import cnn_run as R
 
 STAGES = ['A', 'B', 'C', 'spectral']
 ARCH_KEYS = ('n_blocks', 'filters', 'kernel', 'n_dense', 'units', 'dropout', 'l2', 'lr')
@@ -150,7 +162,7 @@ def span(t):
 
 
 def final_cnn(df, quick):
-    """Time to train the chosen CNN: its CV folds and classic-split seeds, and the retraining of proj3_scatter.py."""
+    """Time to train the chosen CNN: its CV folds and classic-split seeds, and the retraining of cnn_scatter.py."""
     print('1. Final CNN (configuration chosen by stages A, B, C; full spectrum)')
     try:
         cfg = R.get_base('spectral', quick)
@@ -166,7 +178,7 @@ def final_cnn(df, quick):
         print(f'   epochs trained: mean {mine["epochs_trained"].mean():.0f}, '
               f'{mine["train_time_s"].sum() / mine["epochs_trained"].sum():.2f} s per epoch, '
               f'{int(mine["n_params"].iloc[0]):,} parameters')
-    for data in D.DATASETS:                 # the networks of proj3_scatter.py, used for the retrieval
+    for data in D.DATASETS:                 # the networks of cnn_scatter.py, used for the retrieval
         path = os.path.join(D.results_dir(quick), 'final', f'{data}.json')
         if os.path.exists(path):
             with open(path) as f:
@@ -177,7 +189,7 @@ def final_cnn(df, quick):
             else:
                 print(f'   final network {data:10s}: no training time stored in {path}')
         else:
-            print(f'   final network {data:10s}: not trained yet (python proj3_scatter.py {data})')
+            print(f'   final network {data:10s}: not trained yet (python cnn_scatter.py {data})')
 
 
 def all_jobs(df, quick):

@@ -1,10 +1,22 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   AI ASSISTED (skeleton)
+#  / _ \ | |    Level 3 of 4
+# /_/ \_\___|   the author provided the base and AI finished it up
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : patched it up to work with the CNN framework and made it more complicated
+# Author  : extensive data reading and plotting code snippets
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
 """
-proj3_timeseries.py
+cnn_timeseries.py
 ===================
-Time series of the CNN retrieval (proj3_retrieve.py) together with the cloud radar, the Cloudnet products and the
+Time series of the CNN retrieval (cnn_retrieve.py) together with the cloud radar, the Cloudnet products and the
 CL61 ceilometer, on one shared time axis (decimal hours UTC, like the Cloudnet quicklook).
 
-  python proj3_timeseries.py
+  python cnn_timeseries.py
 
   a) total optical thickness (CNN, Cloudnet)   b) ice fraction (CNN, Cloudnet)   c) retrieved effective radii
   d) radar reflectivity Z                  e) Doppler velocity v         f) Cloudnet target classification
@@ -38,7 +50,7 @@ T_START, T_END = 14.0, 14.5                  # decimal hours UTC (14:00 - 14:30)
 MAX_HEIGHT_KM = 6.0
 
 SIMS = '/scratch/lukasmk/data/sims'
-RETRIEVAL_PATH = f'{SIMS}/fenix_retrievals/fenix_20260213_1400-1430_case260213_retrieval.nc'   # proj3_retrieve.py
+RETRIEVAL_PATH = f'{SIMS}/fenix_retrievals/fenix_20260213_1400-1430_case260213_retrieval.nc'   # cnn_retrieve.py
 CLOUDNET_DIR = './data/cloudnet'
 CATEGORIZE_PATH = f'{CLOUDNET_DIR}/categorize_cloudnet_20260213.nc'           # Z (dBZ) and v (m s-1)
 CLASSIFICATION_PATH = f'{CLOUDNET_DIR}/classification_cloudnet_20260213.nc'   # target_classification
@@ -149,7 +161,7 @@ def read_cl61(files, rp_height):
 
 
 def read_retrieval(path):
-    """The retrieved parameters of proj3_retrieve.py: (time, {name: values})."""
+    """The retrieved parameters of cnn_retrieve.py: (time, {name: values})."""
     import xarray as xr
     if not os.path.exists(path):
         print(f'not found: {path}')
@@ -306,7 +318,7 @@ def main():
              der=read_field(DER_PATH, 'der', to='um'),
              cl61=read_cl61(CL61_FILES, RP_HEIGHT),
              cod=read_cod(COD_PATH))
-    name = f'proj3_timeseries_{DAY.replace("-", "")}_{hhmm(T_START).replace(":", "")}-{hhmm(T_END).replace(":", "")}.png'
+    name = f'cnn_timeseries_{DAY.replace("-", "")}_{hhmm(T_START).replace(":", "")}-{hhmm(T_END).replace(":", "")}.png'
     make_figure(d, os.path.join(FIG_DIR, name))
 
 

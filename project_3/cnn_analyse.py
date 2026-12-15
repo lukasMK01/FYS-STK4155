@@ -1,12 +1,25 @@
-"""
-proj3_analyse.py
-================
-Tables and figures of the finished jobs (proj3_run.py, proj3_baselines.py).
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   AI ASSISTED (skeleton)
+#  / _ \ | |    Level 3 of 4
+# /_/ \_\___|   base code by author, AI wrote the rest and concatenated it
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : put snippets together, wrote functions, added docstrings, comments, and main()
+# Author  : wrote code snippets and functions used in project 2 and research work
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
 
-  python proj3_analyse.py A | B | C     table, 1-SE choice, heat maps; writes best_<stage>.json
-  python proj3_analyse.py spectral      heat maps of wavelength range and binning (CV and classic split)
-  python proj3_analyse.py compare       CNN next to the baselines (CV and test set)
-  add --quick to read the results of "proj3_run.py --quick"
+"""
+cnn_analyse.py
+================
+Tables and figures of the finished jobs (cnn_run.py, cnn_baselines.py).
+
+  python cnn_analyse.py A | B | C     table, 1-SE choice, heat maps; writes best_<stage>.json
+  python cnn_analyse.py spectral      heat maps of wavelength range and binning (CV and classic split)
+  python cnn_analyse.py compare       CNN next to the baselines (CV and test set)
+  add --quick to read the results of "cnn_run.py --quick"
 
 Selection (stages A, B, C): the score is mean_std_rmse of the 5 CV folds (lower is better). A configuration is
 "within 1 SE" of the best if its mean difference to the best, computed fold by fold (the same folds and the
@@ -23,8 +36,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.colors import Normalize
 
-import proj3_data as D
-import proj3_run as R
+import cnn_data as D
+import cnn_run as R
 
 ### fontsizes and figure settings (all figures are 12 inches wide)
 label_fontsize = 14
@@ -97,7 +110,7 @@ def print_table(tab, best, choice, keys, n=12):
 # ---------------------------------------------------------------------------
 def save_fig(fig, name):
     os.makedirs(FIG_DIR, exist_ok=True)
-    path = os.path.join(FIG_DIR, f'proj3_{name}.png')
+    path = os.path.join(FIG_DIR, f'cnn_{name}.png')
     fig.savefig(path, dpi=500, bbox_inches='tight')
     print('figure:', path)
 

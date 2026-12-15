@@ -1,20 +1,33 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   >80 % AI ASSISTED (substantial)
+#  / _ \ | |    Level 4 of 4
+# /_/ \_\___|   Most code written by AI, directed and checked by the author.
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : the first version of the script
+# Author  : adjusted options, added comments 
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
+
 """
-proj3_baselines.py
+cnn_baselines.py
 ==================
-Four classic baselines on exactly the same data, folds and held-out noise as the CNN (proj3_run.py):
+Four classic baselines on exactly the same data, folds and held-out noise as the CNN (cnn_run.py):
 
   knn        nearest neighbours in the LUT: a look-up of the clean spectra, i.e. "retrieval without learning"
   pca_ridge  PCA of the spectra, then ridge regression: the linear baseline
   rf         PCA, then random forest
   gbm        PCA, then gradient boosting (HistGradientBoostingRegressor)
 
-  python proj3_baselines.py                    all four
-  python proj3_baselines.py knn rf             a selection
-  python proj3_baselines.py --lo 970 --bin 4   on another spectral view (the same options as the CNN stages)
-  python proj3_baselines.py --quick            fast test (own results folder)
+  python cnn_baselines.py                    all four
+  python cnn_baselines.py knn rf             a selection
+  python cnn_baselines.py --lo 970 --bin 4   on another spectral view (the same options as the CNN stages)
+  python cnn_baselines.py --quick            fast test (own results folder)
 
 Each option of a baseline is one "configuration", scored with the 5-fold CV and once with the classic split
-(train -> test set). The results go to the same RESULTS_DIR/jobs as the CNN, so proj3_analyse.py compare
+(train -> test set). The results go to the same RESULTS_DIR/jobs as the CNN, so cnn_analyse.py compare
 puts them next to the CNN. Finished jobs are skipped.
 
 How the noise is handled: the models that learn (pca_ridge, rf, gbm) are trained on N_REPLICAS noisy copies of the
@@ -32,7 +45,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegresso
 from sklearn.linear_model import RidgeCV
 from sklearn.neighbors import KNeighborsRegressor
 
-import proj3_data as D
+import cnn_data as D
 
 N_REPLICAS = 5          # noisy copies of the training spectra
 N_JOBS = int(os.environ.get('CNN_N_THREADS', '8'))
@@ -58,7 +71,7 @@ def regressor(family, opt, seed):
 
 
 def make_train_fn(family, opt):
-    """Same interface as proj3_cnn.train_cnn: returns predict(T) and an info dict (the validation set is not needed)."""
+    """Same interface as cnn_cnn.train_cnn: returns predict(T) and an info dict (the validation set is not needed)."""
     def train_fn(T_tr, Y_tr, M_tr, T_va, Y_va, M_va, sigma, cfg):
         t0, seed = time.time(), int(cfg['seed'])
         scaling = D.fit_target_scaling(Y_tr, M_tr)
@@ -100,7 +113,7 @@ def main(argv=None):
     p.add_argument('--quick', action='store_true')
     args = p.parse_args(argv)
 
-    import proj3_run as R       # the same run_job as for the CNN: only the training function differs
+    import cnn_run as R       # the same run_job as for the CNN: only the training function differs
     results_dir = D.results_dir(args.quick)
     ds = D.prepare()
     splits = D.make_splits(ds)

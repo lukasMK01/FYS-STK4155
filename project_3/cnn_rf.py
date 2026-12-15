@@ -1,19 +1,31 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   >80 % AI ASSISTED (substantial)
+#  / _ \ | |    Level 4 of 4
+# /_/ \_\___|   Most code written by AI, directed and checked by the author.
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : pulled it all together 
+# Author  : inspiration from exercise notebooks
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
 """
-proj3_rf.py
+cnn_rf.py
 ===========
 Random forest on the full spectrum (no PCA) for the four cloud parameters, with the same data, folds, noise and score
-as the CNN (proj3_run.py) and the baselines (proj3_baselines.py).
+as the CNN (cnn_run.py) and the baselines (cnn_baselines.py).
 
-  python proj3_rf.py                 grid search, final model, three figures
-  python proj3_rf.py --replot        only redraw the figures (from the saved jobs and tables)
-  python proj3_rf.py --quick         fast test of the chain (own results folder)
+  python cnn_rf.py                 grid search, final model, three figures
+  python cnn_rf.py --replot        only redraw the figures (from the saved jobs and tables)
+  python cnn_rf.py --quick         fast test of the chain (own results folder)
 
 What it does
   1. Every option of the grid (max_features x min_samples_leaf) is scored with the 5-fold CV on mean_std_rmse and
      with the classic split (train -> test clouds), like a CNN configuration. Finished jobs are skipped, so the
      script can be started again after an interruption.
   2. The option with the lowest mean CV score is the final model (the test clouds are not used for the selection).
-     proj3_analyse.py compare shows it next to the CNN, if 'rf_full' is in its BASELINES list.
+     cnn_analyse.py compare shows it next to the CNN, if 'rf_full' is in its BASELINES list.
   3. The final model is saved for the retrieval, and three figures are made.
 
 Model: one RandomForestRegressor per target (200 trees), fitted on ln T of all channels. The training spectra are
@@ -22,16 +34,16 @@ the absent phase (r_eff of liquid in a pure ice cloud) is only fitted on the clo
 Trees need no scaling of the spectra. The out-of-bag score is not used for the selection: the noisy copies of one
 spectrum sit in different bags, so the out-of-bag clouds would not be new to the forest.
 
-Writes to RESULTS_DIR/final/:  rf_miniLUT.joblib                  the four forests (proj3_retrieve_miniLUT.py can use it)
+Writes to RESULTS_DIR/final/:  rf_miniLUT.joblib                  the four forests (cnn_retrieve_miniLUT.py can use it)
                                rf_miniLUT_importance.csv          importance of every channel for every target
                                rf_miniLUT_test_predictions.csv    true and predicted values of the test clouds
                                rf_miniLUT_test_scores.json
-Figures in ./figures/:  proj3_rf_selection.png   mean standardized RMSE of every option, a) CV and b) classic split
+Figures in ./figures/:  cnn_rf_selection.png   mean standardized RMSE of every option, a) CV and b) classic split
                                                  (red frame = lowest value, bold = within 1 SE of the best CV score)
-                        proj3_rf_scatter.png     predicted against true values of the test clouds (as proj3_scatter.py)
-                        proj3_rf_importance.png  importance of the channels for every target
+                        cnn_rf_scatter.png     predicted against true values of the test clouds (as cnn_scatter.py)
+                        cnn_rf_importance.png  importance of the channels for every target
 
-Use in the retrieval: load_rf(path) has the same interface as proj3_cnn.load_cnn(path), see below.
+Use in the retrieval: load_rf(path) has the same interface as cnn_cnn.load_cnn(path), see below.
 """
 import argparse
 import json
@@ -45,10 +57,10 @@ import pandas as pd
 from matplotlib.colors import Normalize
 from sklearn.ensemble import RandomForestRegressor
 
-import proj3_analyse as A       # the heat maps and the CV table of the CNN, and the fontsizes
-import proj3_data as D
-import proj3_run as R
-import proj3_scatter as S       # the scatter plot of the CNN
+import cnn_analyse as A       # the heat maps and the CV table of the CNN, and the fontsizes
+import cnn_data as D
+import cnn_run as R
+import cnn_scatter as S       # the scatter plot of the CNN
 
 FAMILY = 'rf_full'
 N_REPLICAS = 5          # noisy copies of the training spectra
@@ -77,7 +89,7 @@ def make_options(n_channels):
 # Model
 # ---------------------------------------------------------------------------
 def make_predict(models, scaling):
-    """predict(T): (noisy) transmittance (n, n_channels) -> (n, 4) physical values, like proj3_cnn.make_predict."""
+    """predict(T): (noisy) transmittance (n, n_channels) -> (n, 4) physical values, like cnn_cnn.make_predict."""
     def predict(T):
         X = D.log_input(T)
         return D.to_physical(np.column_stack([m.predict(X) for m in models]), scaling)
@@ -86,7 +98,7 @@ def make_predict(models, scaling):
 
 
 def make_train_fn(opt):
-    """Same interface as proj3_cnn.train_cnn: returns predict(T) and an info dict (the validation set is not needed)."""
+    """Same interface as cnn_cnn.train_cnn: returns predict(T) and an info dict (the validation set is not needed)."""
     def train_fn(T_tr, Y_tr, M_tr, T_va, Y_va, M_va, sigma, cfg):
         t0 = time.time()
         scaling = D.fit_target_scaling(Y_tr, M_tr)
@@ -112,7 +124,7 @@ def save_rf(predict, path, wl, extra=None):
 
 
 def load_rf(path):
-    """Counterpart of proj3_cnn.load_cnn: returns predict(T) with predict.meta['wavelength'] (path without .joblib)."""
+    """Counterpart of cnn_cnn.load_cnn: returns predict(T) with predict.meta['wavelength'] (path without .joblib)."""
     saved = joblib.load(path + '.joblib')
     predict = make_predict(saved['models'], saved['scaling'])
     predict.meta = dict(saved['extra'], wavelength=[float(w) for w in saved['wavelength']])
@@ -164,7 +176,7 @@ def classic_job(opt, ds, splits, results_dir, n_trees):
 # Figures
 # ---------------------------------------------------------------------------
 def plot_selection(df, n_trees):
-    """a) CV and b) classic split (test clouds) of every option, like the heat maps of proj3_analyse.py."""
+    """a) CV and b) classic split (test clouds) of every option, like the heat maps of cnn_analyse.py."""
     df = df[(df['family'] == FAMILY) & (df['cfg_trees'] == n_trees)]
     tab, _, _ = A.cv_table(df[df['kind'] == 'cv'])
     test = df[df['kind'] == 'classic'].set_index('name')[A.SCORE]
@@ -209,7 +221,7 @@ def plot_all(df, n_trees, out_dir):
     Y_true, M, Y_pred = S.load_predictions(os.path.join(out_dir, 'rf_miniLUT_test_predictions.csv'))
     with open(os.path.join(out_dir, 'rf_miniLUT_test_scores.json')) as f:
         sc = json.load(f)
-    S.plot_scatter(Y_true, M, Y_pred, sc, os.path.join(A.FIG_DIR, 'proj3_rf_scatter.png'), title='Random forest')
+    S.plot_scatter(Y_true, M, Y_pred, sc, os.path.join(A.FIG_DIR, 'cnn_rf_scatter.png'), title='Random forest')
 
 
 # ---------------------------------------------------------------------------

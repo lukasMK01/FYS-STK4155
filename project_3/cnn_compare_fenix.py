@@ -1,25 +1,38 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   >80 % AI ASSISTED (substantial)
+#  / _ \ | |    Level 4 of 4
+# /_/ \_\___|   Most code written by AI, directed and checked by the author.
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : set up structure and wrote the first version of the script
+# Author  : design, settings, paths, edits, tests
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
+
 """
-proj3_compare_fenix.py
+cnn_compare_fenix.py
 ======================
 Quick comparison of the simulated spectra of the case LUT with the measured AisaFENIX spectra: are they in the same
 ranges, or are there differences large enough to give wrong results when the CNN is applied to the FENIX data?
 
-  python proj3_compare_fenix.py
+  python cnn_compare_fenix.py
 
-1. Reads the cache of the case LUT (proj3_make_cache.py) and the FENIX file and converts the radiance to
-   transmittance in exactly the same way as proj3_retrieve.py (same solar irradiance, SZA and RAD_FACTOR: the
+1. Reads the cache of the case LUT (cnn_make_cache.py) and the FENIX file and converts the radiance to
+   transmittance in exactly the same way as cnn_retrieve.py (same solar irradiance, SZA and RAD_FACTOR: the
    settings are taken from there, change them below to test other values).
 2. Prints
    - the data and the effect of the solar zenith angle on T
    - the mean T in spectral windows, LUT range against FENIX
    - the share of FENIX values outside the LUT range (more than NOISE_MARGIN sigma beyond the lowest / highest LUT value)
-   - the distance to the closest LUT spectrum (the misfit of proj3_retrieve.py) against the distance between LUT
+   - the distance to the closest LUT spectrum (the misfit of cnn_retrieve.py) against the distance between LUT
      spectra and against what the noise alone would give, and the offset of FENIX relative to the closest LUT spectrum
-3. Plots (figures/proj3_fenix_vs_lut.png)
+3. Plots (figures/cnn_fenix_vs_lut.png)
    a) T: LUT range and FENIX     b) the same on a log axis (the CNN works with ln T)
    c) share of FENIX spectra outside the LUT range per channel
    d) ln(T FENIX / T closest LUT spectrum) per channel, with the 1 sigma noise
-   and panel a) alone (figures/proj3_fenix_vs_lut_transmittance.png), the T the CNN sees, with the unit sr-1
+   and panel a) alone (figures/cnn_fenix_vs_lut_transmittance.png), the T the CNN sees, with the unit sr-1
 Needs xarray and netcdf4 for the FENIX file.
 """
 import warnings
@@ -28,9 +41,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import proj3_analyse as A
-import proj3_data as D
-import proj3_retrieve as RT
+import cnn_analyse as A
+import cnn_data as D
+import cnn_retrieve as RT
 
 try:
     from cmcrameri import cm as cmc
@@ -45,7 +58,7 @@ tick_fontsize = 13
 legend_fontsize = 11
 
 # ---------------------------------------------------------------------------
-# Settings (the first four are those of proj3_retrieve.py)
+# Settings (the first four are those of cnn_retrieve.py)
 # ---------------------------------------------------------------------------
 DATA = RT.DATA
 FENIX_PATH = RT.FENIX_PATH
@@ -64,7 +77,7 @@ WINDOWS = [(380, 500), (500, 700), (700, 900), (1200, 1300), (1500, 1750), (2000
 # Helper functions
 # ---------------------------------------------------------------------------
 def read_fenix(path):
-    """Like proj3_retrieve.read_fenix, plus the wavelength coordinate of the file (None if it has none)."""
+    """Like cnn_retrieve.read_fenix, plus the wavelength coordinate of the file (None if it has none)."""
     import xarray as xr
     with xr.open_dataset(path) as f:
         time = f[RT.TIME_DIM].values
@@ -166,7 +179,7 @@ def range_check(T_lut, T, wl, sigma):
 
 
 def nearest_lut(T_lut, T, wl, sigma):
-    """Closest LUT spectrum of every FENIX spectrum (as in proj3_retrieve.retrieve) and the difference to it."""
+    """Closest LUT spectrum of every FENIX spectrum (as in cnn_retrieve.retrieve) and the difference to it."""
     measured = np.isfinite(T).any(axis=0)
     good = np.isfinite(T[:, measured]).mean(axis=1) >= RT.MIN_VALID
     if not good.any():
@@ -309,7 +322,7 @@ def main():
     paths = D.DATASETS[DATA]
     with np.load(paths['cache']) as c:
         if 'solar_irradiance' not in c.files:
-            raise KeyError('The cache has no solar_irradiance: build it with proj3_make_cache.py')
+            raise KeyError('The cache has no solar_irradiance: build it with cnn_make_cache.py')
         wl, F0, cos_lut = c['wavelength'].astype(float), c['solar_irradiance'], float(c['cos_sza'])
     ds = D.prepare(paths['cache'], paths['noise'], verbose=False)          # cloudy LUT spectra and the noise sigma
     T_lut, sigma = ds['T'].astype(float), ds['sigma']

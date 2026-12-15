@@ -1,20 +1,32 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   >80 % AI ASSISTED (substantial)
+#  / _ \ | |    Level 4 of 4
+# /_/ \_\___|   Most code written by AI, directed and checked by the author.
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : pulled together code snippets, wrote functions, added docstrings, comments, and main()
+# Author  : design, settings, paths, edits, tests and some functions (e.g. read_fenix)
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
 """
-proj3_retrieve.py
+cnn_retrieve.py
 =================
-Retrieval of the four cloud parameters from measured AisaFENIX spectra with the CNN that proj3_scatter.py trained on
+Retrieval of the four cloud parameters from measured AisaFENIX spectra with the CNN that cnn_scatter.py trained on
 the case LUT.
 
-  python proj3_retrieve.py
+  python cnn_retrieve.py
 
 Steps
   1. radiance -> transmittance, T = pi L / (F0 cos SZA): the same function and the same solar irradiance as for the
-     LUT (proj3_data.radiance_to_transmittance). The wavelengths come from the LUT; the FENIX file only has indices.
+     LUT (cnn_data.radiance_to_transmittance). The wavelengths come from the LUT; the FENIX file only has indices.
   2. spectra with fewer than MIN_VALID finite channels are skipped; missing channels are filled from the closest
      LUT spectrum (the network needs a value in every channel)
   3. the CNN retrieves reff_liq, reff_ice, tau_total, f_ice (no noise is added: the measurement has its own)
   4. lut_misfit: rms difference of ln T (in %) between the measured spectrum and the closest LUT spectrum. Far above
      lut_spacing (the typical distance between LUT spectra) = the spectrum is outside the LUT and the CNN extrapolates.
-  5. everything is saved as netCDF (one value per time step); proj3_timeseries.py plots it
+  5. everything is saved as netCDF (one value per time step); cnn_timeseries.py plots it
 Needs xarray and netcdf4 for the files; tensorflow for the network.
 """
 import os
@@ -22,15 +34,15 @@ import os
 import numpy as np
 import pandas as pd
 
-import proj3_cnn
-import proj3_data as D
+import cnn_cnn
+import cnn_data as D
 
 # ---------------------------------------------------------------------------
 # Settings
 # ---------------------------------------------------------------------------
 DATA = 'case260213'
 FENIX_PATH = f'{D.SIMS}/fenix/fenix_subset_20260213_1400-1430_small.nc'
-MODEL_PATH = os.path.join(D.results_dir(), 'final', DATA)          # written by proj3_scatter.py (without .keras)
+MODEL_PATH = os.path.join(D.results_dir(), 'final', DATA)          # written by cnn_scatter.py (without .keras)
 OUT_PATH = f'{D.SIMS}/fenix_retrievals/fenix_20260213_1400-1430_{DATA}_retrieval.nc'
 
 RAD_VAR, TIME_DIM, WL_DIM = 'radiance', 'time', 'wavelength'      # names in the FENIX file
@@ -156,13 +168,13 @@ def write_retrieval(path, time, results, attrs):
 def main():
     with np.load(D.DATASETS[DATA]['cache']) as c:
         if 'solar_irradiance' not in c.files:
-            raise KeyError('The cache has no solar_irradiance: build it with proj3_make_cache.py')
+            raise KeyError('The cache has no solar_irradiance: build it with cnn_make_cache.py')
         wl, F0, cos_sza_lut = c['wavelength'].astype(float), c['solar_irradiance'], float(c['cos_sza'])
         T_lut = c['transmittance'].astype(float)
         cloudy = (c['tau_liq'] + c['tau_ice'] > 0) & np.isfinite(T_lut).all(axis=1)
     T_lut = T_lut[cloudy]
 
-    predict = proj3_cnn.load_cnn(MODEL_PATH)
+    predict = cnn_cnn.load_cnn(MODEL_PATH)
     if len(predict.meta['wavelength']) != wl.size or not np.allclose(predict.meta['wavelength'], wl):
         raise ValueError('The network was trained on other channels than the LUT cache has '
                          '(another wavelength range or binning?)')

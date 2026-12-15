@@ -1,21 +1,33 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   AI ASSISTED (skeleton)
+#  / _ \ | |    Level 3 of 4
+# /_/ \_\___|   the author provided the base and AI finished it up
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : put it into the CNN framework
+# Author  : plotting code
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
 """
-proj3_scatter.py
+cnn_scatter.py
 ================
 One CNN with the architecture chosen in the cross-validation, trained on the classic split of a LUT, and a figure
 of predicted against true values for the held-out test clouds, coloured by the true ice fraction.
 
-  python proj3_scatter.py miniLUT          the LUT of the cross-validation
-  python proj3_scatter.py case260213       the larger 364-channel LUT (needs proj3_make_cache.py first)
-  python proj3_scatter.py case260213 --replot    only redraw the figure from the saved predictions
+  python cnn_scatter.py miniLUT          the LUT of the cross-validation
+  python cnn_scatter.py case260213       the larger 364-channel LUT (needs cnn_make_cache.py first)
+  python cnn_scatter.py case260213 --replot    only redraw the figure from the saved predictions
 
-The architecture is BASE of proj3_run.py with the winners best_A/B/C.json (edit them to choose yourself); the spectral
-range is the full spectrum, no binning. The training and test clouds are the classic split of proj3_data.make_splits(),
+The architecture is BASE of cnn_run.py with the winners best_A/B/C.json (edit them to choose yourself); the spectral
+range is the full spectrum, no binning. The training and test clouds are the classic split of cnn_data.make_splits(),
 the test spectra get the same fixed noise as in the spectral stage, so the scores are those of a "classic" job there.
 
-Writes to RESULTS_DIR/final/:  <data>.keras + <data>.json     the network (proj3_retrieve.py uses it)
+Writes to RESULTS_DIR/final/:  <data>.keras + <data>.json     the network (cnn_retrieve.py uses it)
                                <data>_test_predictions.csv    true and predicted values of the test clouds
                                <data>_test_scores.json
-and the figure ./figures/proj3_scatter_<data>.png
+and the figure ./figures/cnn_scatter_<data>.png
 """
 import argparse
 import json
@@ -25,9 +37,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import proj3_cnn
-import proj3_data as D
-import proj3_run as R
+import cnn_cnn
+import cnn_data as D
+import cnn_run as R
 
 try:
     from cmcrameri import cm as cmc
@@ -59,7 +71,7 @@ def train_and_predict(ds, splits, cfg):
     sp = splits['classic']
     T_v, wl_v, sig_v = D.spectral_view(ds['T'], ds['wl'], ds['sigma'], cfg['lo'], cfg['hi'], cfg['bin'])
     tr, va, held = sp['train'], sp['val'], sp['held']
-    predict, info = proj3_cnn.train_cnn(T_v[tr], ds['Y'][tr], ds['M'][tr], T_v[va], ds['Y'][va], ds['M'][va],
+    predict, info = cnn_cnn.train_cnn(T_v[tr], ds['Y'][tr], ds['M'][tr], T_v[va], ds['Y'][va], ds['M'][va],
                                         sig_v, cfg, verbose=2)
     Y_pred = predict(D.noisy(T_v[held], sig_v, D.EVAL_SEED + 100))
     return predict, info, held, Y_pred, wl_v
@@ -152,7 +164,7 @@ def main(argv=None):
     out_dir = final_dir(args.quick)
     pred_path = os.path.join(out_dir, f'{args.data}_test_predictions.csv')
     score_path = os.path.join(out_dir, f'{args.data}_test_scores.json')
-    fig_path = os.path.join(FIG_DIR, f'proj3_scatter_{args.data}.png')
+    fig_path = os.path.join(FIG_DIR, f'cnn_scatter_{args.data}.png')
 
     if not args.replot:
         cfg = R.get_base('spectral', args.quick)
@@ -167,7 +179,7 @@ def main(argv=None):
               f'{info["train_time_s"]:.0f} s; test set of {sc["n"]} clouds: mean_std_rmse {sc["mean_std_rmse"]:.4f}, '
               f'joint success {sc["joint_success_pct"]:.0f} %')
         os.makedirs(out_dir, exist_ok=True)
-        proj3_cnn.save_cnn(predict, os.path.join(out_dir, args.data), wl_v,
+        cnn_cnn.save_cnn(predict, os.path.join(out_dir, args.data), wl_v,
                            extra=dict(cfg=cfg, data=args.data, dataset_id=ds['id'], info=info))
         save_predictions(pred_path, Y_true, Y_pred, ds['cls'][held])
         with open(score_path, 'w') as f:

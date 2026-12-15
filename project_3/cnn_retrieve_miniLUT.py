@@ -1,18 +1,30 @@
+# ===========================================================================
+#    _   ___
+#   /_\ |_ _|   AI ASSISTED (skeleton)
+#  / _ \ | |    Level 3 of 4
+# /_/ \_\___|   mixed development of structure and content, based on cnn_retrieve.py
+# ---------------------------------------------------------------------------
+# Tool    : Claude (Anthropic), chat sessions, Nov-Dec 2026
+# Scale   : 0 none | 1 debugging | 2 snippet | 3 skeleton | 4 substantial
+# AI did  : set up structure and wrote the first version of the script
+# Author  : code snippets and functions (e.g. read_solar, plotting) used in research work
+# Details : appendix A.3 of the report (table of AI use)
+# ===========================================================================
 """
-proj3_retrieve_miniLUT.py
+cnn_retrieve_miniLUT.py
 =========================
-A test: the CNN trained on the miniLUT (proj3_scatter.py miniLUT) retrieves the four cloud parameters from the
+A test: the CNN trained on the miniLUT (cnn_scatter.py miniLUT) retrieves the four cloud parameters from the
 AisaFENIX spectra of fenix_subset2 and plots them against time. There is no reference data; the last panel (distance
 to the closest LUT spectrum) shows where the spectra are outside the LUT and the CNN extrapolates.
 
-  python proj3_retrieve_miniLUT.py
+  python cnn_retrieve_miniLUT.py
 
-How it works (the retrieval itself is retrieve() of proj3_retrieve.py)
+How it works (the retrieval itself is retrieve() of cnn_retrieve.py)
   - the FENIX radiance (already on the LUT channels) is multiplied by RAD_FACTOR and converted to transmittance with
     the solar irradiance file of the miniLUT: T = pi L / (F0 cos SZA), as for the training spectra
   - spectra with fewer than MIN_VALID finite channels are skipped, missing channels are filled from the closest
     LUT spectrum, and the CNN retrieves reff_liq, reff_ice, tau_total, f_ice
-Writes the retrieval to OUT_PATH (netCDF) and the figure ./figures/proj3_fenix_subset2_miniLUT_timeseries.png.
+Writes the retrieval to OUT_PATH (netCDF) and the figure ./figures/cnn_fenix_subset2_miniLUT_timeseries.png.
 Needs xarray and netcdf4 for the files, tensorflow for the network.
 """
 import os
@@ -22,16 +34,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-import proj3_cnn
-import proj3_data as D
-import proj3_retrieve as RT
+import cnn_cnn
+import cnn_data as D
+import cnn_retrieve as RT
 
 # ---------------------------------------------------------------------------
 # Settings
 # ---------------------------------------------------------------------------
 FENIX_PATH = f'./data/fenix_subset2.nc'            # radiance (time, wavelength) on the LUT channels
 SOLAR_PATH = './data/NewGuey2003_convolved.nc'                           # solar irradiance (mW m-2 nm-1) on the 452 channels
-MODEL_PATH = os.path.join(D.results_dir(), 'final', 'miniLUT')      # written by proj3_scatter.py (without .keras)
+MODEL_PATH = os.path.join(D.results_dir(), 'final', 'miniLUT')      # written by cnn_scatter.py (without .keras)
 OUT_PATH = f'{D.SIMS}/fenix_retrievals/fenix_subset2_miniLUT_retrieval.nc'
 
 RAD_FACTOR = 1.0            # FENIX radiance * RAD_FACTOR must be in the LUT's units (mW m-2 nm-1 sr-1); 1.0 = it is
@@ -50,7 +62,7 @@ C_LIQ, C_ICE = '#1baf7a', '#6250d6'         # liquid, ice
 # Solar irradiance
 # ---------------------------------------------------------------------------
 def read_solar(path, wl):
-    """Solar irradiance of the file on the channels of the cache (same reading as in proj3_make_cache.py)."""
+    """Solar irradiance of the file on the channels of the cache (same reading as in cnn_make_cache.py)."""
     import xarray as xr
     with xr.open_dataset(path) as solar:
         var = solar['irradiance'] if 'irradiance' in solar else solar[list(solar.data_vars)[0]]
@@ -128,7 +140,7 @@ def main():
         cos_sza_lut = float(c['cos_sza'])
         cloudy = (c['tau_liq'] + c['tau_ice'] > 0) & np.isfinite(T_lut).all(axis=1)
 
-    predict = proj3_cnn.load_cnn(MODEL_PATH)
+    predict = cnn_cnn.load_cnn(MODEL_PATH)
     if len(predict.meta['wavelength']) != wl.size or not np.allclose(predict.meta['wavelength'], wl):
         raise ValueError('The network was trained on other channels than the miniLUT cache has')
 
@@ -159,7 +171,7 @@ def main():
                                   notes='lut_misfit: rms ln T difference to the closest LUT spectrum (%); lut_spacing: '
                                         'median of that distance between LUT spectra; valid: 1 = spectrum retrieved.'))
     print(f'saved: {OUT_PATH}')
-    plot_timeseries(time, results, info['lut_spacing'], os.path.join(FIG_DIR, 'proj3_fenix_subset2_miniLUT_timeseries.png'))
+    plot_timeseries(time, results, info['lut_spacing'], os.path.join(FIG_DIR, 'cnn_fenix_subset2_miniLUT_timeseries.png'))
 
 
 if __name__ == '__main__':
