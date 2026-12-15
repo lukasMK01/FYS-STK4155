@@ -1,0 +1,25 @@
+# FFNN generated experimental outputs
+/ffnn_results*/
+/baseline_results_v2*/
+/final_results_v2*/
+/runtime_summary/
+/backup_before_v2/
+
+# Generated logs and diagnostics
+/*_log.txt
+/runtime_report.txt
+/runtime_short.txt
+/report_*_inventory.txt
+
+# Python temporary files
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Local Python environments
+.venv/
+venv/
+
+# Operating system files
+.DS_Store

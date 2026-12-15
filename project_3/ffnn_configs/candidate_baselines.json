@@ -1,0 +1,82 @@
+[
+  {
+    "config_id": "736ffc67158c",
+    "family": "ridge",
+    "cfg": {
+      "alpha": 0.01,
+      "lo": 0,
+      "hi": 10000,
+      "bin": 1,
+      "seed": 42,
+      "n_noise": 5,
+      "n_replicas": 5
+    }
+  },
+  {
+    "config_id": "917d7369df7c",
+    "family": "gbm",
+    "cfg": {
+      "n_pca": 20,
+      "depth": 3,
+      "lo": 970,
+      "hi": 1700,
+      "bin": 1,
+      "seed": 42,
+      "n_noise": 5,
+      "n_replicas": 5
+    }
+  },
+  {
+    "config_id": "8bc4c59e046c",
+    "family": "rf",
+    "cfg": {
+      "n_pca": 20,
+      "leaf": 1,
+      "lo": 970,
+      "hi": 1700,
+      "bin": 1,
+      "seed": 42,
+      "n_noise": 5,
+      "n_replicas": 5
+    }
+  },
+  {
+    "config_id": "d11909b7647c",
+    "family": "pca_ridge",
+    "cfg": {
+      "n_pca": 40,
+      "alpha": 1.0,
+      "lo": 970,
+      "hi": 1700,
+      "bin": 1,
+      "seed": 42,
+      "n_noise": 5,
+      "n_replicas": 5
+    }
+  },
+  {
+    "config_id": "a94059a72889",
+    "family": "knn",
+    "cfg": {
+      "k": 15,
+      "lo": 0,
+      "hi": 10000,
+      "bin": 1,
+      "seed": 42,
+      "n_noise": 5,
+      "n_replicas": 5
+    }
+  },
+  {
+    "config_id": "758c62d191a4",
+    "family": "mean",
+    "cfg": {
+      "lo": 0,
+      "hi": 10000,
+      "bin": 1,
+      "seed": 42,
+      "n_noise": 5,
+      "n_replicas": 5
+    }
+  }
+]
